@@ -2095,6 +2095,7 @@
     const out=a=>{ const o=C.PJ(q.c); return {x:a.x+(a.x-o.x)*0.18, y:a.y+(a.y-o.y)*0.18}; };
     const hd=q.name+" - FOUR-CENTRE METHOD";
     const mm=r=>R1(Math.round(r/C.sc*10)/10);
+    const axDir=n=>n==="height"?"vertical":"at 30° to the horizontal";
     const kn=[]; [e[0],e[1]].forEach(a=>{ const u=a.x?"x":a.y?"y":"z"; kn.push({u:u,t:q.c[u]-q.r},{u:u,t:q.c[u]+q.r}); });
     G.push(
       {text:hd+", step 1 of 5. The circle, Ø "+R1(D)+" mm, lies on a "+(C.MIR?PLANE_FACE_M:PLANE_FACE)[q.plane]+", so its isometric view is drawn in that plane. Locate its centre O "+(q.where||"")+". Through O draw the two CENTRE LINES of the circle: on this face they run parallel to the "+ax[0]+" axis and to the "+ax[1]+" axis.",
@@ -2104,11 +2105,19 @@
          const a1=P(-k,0), a2=P(k,0), b1=P(0,-k), b2=P(0,k);
          drawLine(a1.x,a1.y,a2.x,a2.y,COL_CONS,LW_THIN,PATTERN_CL); drawLine(b1.x,b1.y,b2.x,b2.y,COL_CONS,LW_THIN,PATTERN_CL);
          const o=O(); drawPoint(o.x,o.y,live()?"O":"",{x:6,y:10}); }},
-      {text:hd+", step 2 of 5 - the ISOMETRIC SQUARE. Along each centre line step off the radius, "+R1(q.r)+" mm, on both sides of O - a true length, because the centre lines are parallel to the axes. This gives the four points P, Q, R and S. Through them draw lines parallel to the axes: a rhombus of side "+R1(D)+" mm - the isometric view of the square that just encloses the circle. P, Q, R and S are the mid-points of its sides, and the finished curve touches the rhombus exactly there.",
+      {text:hd+", step 2 of 5 - the ISOMETRIC SQUARE (rhombus). Along each centre line step off the radius, "+R1(q.r)+" mm, on both sides of O - a true length, because the centre lines are parallel to the axes. This gives the four points P, Q, R and S. "
+         +"Through the two points on the "+ax[1]+" centre line draw lines parallel to the "+ax[0]+" axis ("+axDir(ax[0])+"), and through the two points on the "+ax[0]+" centre line draw lines parallel to the "+ax[1]+" axis ("+axDir(ax[1])+"). "
+         +"They make a RHOMBUS of side "+R1(D)+" mm - equal to the diameter, measured true length along the axes (dimensioned in this step) - with two corners of 120° and two of 60°: the isometric view of the "+R1(D)+" mm square that just encloses the circle. P, Q, R and S are the mid-points of its sides, and the finished curve touches the rhombus exactly there.",
        constr:true, known:kn,
        d:()=>{ const E0=E(), R_=E0.rhombus;
          lineSet([[R_[0].x,R_[0].y,R_[1].x,R_[1].y],[R_[1].x,R_[1].y,R_[2].x,R_[2].y],[R_[2].x,R_[2].y,R_[3].x,R_[3].y],[R_[3].x,R_[3].y,R_[0].x,R_[0].y]],COL_CONS,LW_THIN);
-         ["P","Q","R","S"].forEach(k=>{ const p=E0.mids[k], t=out(p); drawPoint(p.x,p.y,"",{x:0,y:0}); lab(t,k,0,0); }); }},
+         ["P","Q","R","S"].forEach(k=>{ const p=E0.mids[k], t=out(p); drawPoint(p.x,p.y,"",{x:0,y:0}); lab(t,k,0,0); });
+         // the size of the rhombus: one side of each pair dimensioned, on the side away from the middle of the object
+         if(C.dim){ const c=q.c, r=q.r, uu=e.map(a=>a.x?"x":a.y?"y":"z"), mid={x:C.L/2,y:C.H/2,z:C.B/2};
+           const sg=u=>(c[u]>=mid[u]?1:-1), at=(s,t)=>({x:c.x+s*e[0].x+t*e[1].x,y:c.y+s*e[0].y+t*e[1].y,z:c.z+s*e[0].z+t*e[1].z});
+           const s1=sg(uu[1]), s0=sg(uu[0]);
+           C.dim(at(-r,s1*r),at(r,s1*r),uu[1],s1*C.DOFF,R1(D));
+           C.dim(at(s0*r,-r),at(s0*r,r),uu[0],s0*C.DOFF,R1(D)); } }},
       {text:hd+", step 3 of 5 - the FOUR CENTRES. The rhombus has two OBTUSE corners (120°), A and C, at the ends of its SHORT diagonal, and two acute corners (60°), B and D. From A draw straight lines to the mid-points of the two sides opposite it, Q and R; from C draw lines to P and S. Each of these four lines is perpendicular to the side it meets. A–Q crosses C–P at the point 1, and A–R crosses C–S at the point 2: name them. A, C, 1 and 2 are the four centres of the arcs - no other line is needed to find them.",
        constr:true,
        d:()=>{ const E0=E(), K=corners(E0);
@@ -2678,7 +2687,12 @@
         const cand=[];
         P3s.forEach(p=>{ if(!nearT(p[u],t)||cand.some(c=>nearT(c.x,p.x)&&nearT(c.y,p.y)&&nearT(c.z,p.z))) return; cand.push(p); });
         // a circle centre is found where centre lines through points on the box edges cross, so it is measured on the edges
-        const src=cand.slice(); if(cand.length&&cand.every(p=>p.c)) cand.length=0;
+        // ... unless the centre already lies on a line drawn earlier: then the distance is cut on that line, at the centre itself
+        const onDrawn=p=>{ const s=PJ(p); return REG.some(r=>{ const ax=r[1].x-r[0].x, ay=r[1].y-r[0].y, l2=ax*ax+ay*ay; if(l2<1) return false;
+          const t=((s.x-r[0].x)*ax+(s.y-r[0].y)*ay)/l2; if(t<-0.01||t>1.01) return false; return Math.hypot(r[0].x+ax*t-s.x,r[0].y+ay*t-s.y)<0.8; }); };
+        const src=cand.slice();
+        let onLine=false;
+        if(cand.length&&cand.every(p=>p.c)){ const keep=cand.filter(onDrawn); cand.length=0; keep.forEach(p=>cand.push(p)); onLine=keep.length>0; }
         const far=p=>src.length?Math.min(...src.map(s=>["x","y","z"].filter(w=>w!==u&&!nearT(p[w],s[w])).length))*40:0;
         const pen=p=>["x","y","z"].filter(w=>w!==u&&!(nearT(p[w],0)||nearT(p[w],EXT[w]))).length*20;
         const onKnown=p=>["x","y","z"].every(w=>w===u||KNOWN[w].some(k=>nearT(k,p[w])));
@@ -2699,7 +2713,7 @@
                 const c=dimCost(it,OVERALL.concat(others(),extra))+off*0.4+pen(p)+(kk?4:0)+(boxC.indexOf(p)>=0?(cand.length?170:0)+far(p):0);
                 if(!best||c<best.c) best={c:c,it:it,A:A,B:Bp,p:p}; } })); });
           return best; };
-        const best=place(cand.slice(0,4).concat(boxC),[]);
+        const best=place(cand.slice(0,4).concat(onLine?[]:boxC),[]);
         if(!best) continue;
         // the same distance is cut on every line of this step that needs it, and dimensioned on a second one too
         const same=(p,q)=>nearT(p.x,q.x)&&nearT(p.y,q.y)&&nearT(p.z,q.z);
